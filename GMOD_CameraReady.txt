@@ -1,0 +1,358 @@
+ GMOD: Voice-Face Association Learning via Graph Mining and Orthogonal
+                            Disentanglement
+         Jianrong Wang1,2 , Kaibin Bi3 , Jinghui Li3 , Ju Zhang4,∗∗ , Qi Li5 , Ying Guo1 , Jing Zhao6
+                         1
+                        College of Intelligence and Computing, Tianjin University, China
+                                          2
+                                            Tianjin Renai College, China
+                     3
+                       Tianjin International Engineering Institute, Tianjin University, China
+                   4
+                     Technical College for the Deaf, Tianjin University of Technology, China
+                 5
+                   School of Electrical and Information Engineering, Tianjin University, China
+                           6
+                             Tianjin Beiyang Rongke Intelligent Technology Co., Ltd.
+            wjr@tju.edu.cn, bkb@tju.edu.cn, juzhang@email.tjut.edu.cn, qi.li@tju.edu.cn,
+                              guoyingla@tju.edu.cn, pyrock zj@126.com
+
+
+                             Abstract                                but underutilizes difficult samples; SL [5] uses iterative cluster-
+                                                                     ing to generate pseudo-labels, yet heavily depends on cluster-
+Existing unsupervised voice-face association methods typically
+                                                                     ing quality; CMPC [6] introduces prototype-based contrastive
+rely on clustering to mitigate false-negative conflicts but often
+                                                                     learning to preserve class structure, while prototypes, as coarse
+struggle with unreliable pseudo-labels due to rigid prototype
+                                                                     approximations of class distributions, struggle to capture com-
+assumptions. To overcome this, we propose GMOD, a novel
+                                                                     plex local distributions of identity features at early training
+graph-based framework. First, we introduce a global similar-
+                                                                     stages.
+ity graph with a curriculum-guided mining strategy to capture
+                                                                          The second challenge lies in the entanglement of modality-
+fine-grained identity distributions. This enables the discovery
+                                                                     specific attributes. Due to the heterogeneity between voice
+of latent positive samples for multi-positive contrastive learn-
+                                                                     and face modalities, identity representations often contain both
+ing, robustly mitigating early-stage noise. Second, we design
+                                                                     cross-modal shared information and modality-private identity
+an orthogonal disentanglement mechanism to effectively extract
+                                                                     cues. Without explicit constraints, these modality-private com-
+cross-modal shared identity features, thereby enhancing identity
+                                                                     ponents may be projected into the shared embedding space, in-
+consistency. Extensive experiments on the VoxCeleb dataset
+                                                                     terfering with cross-modal alignment and weakening identity-
+demonstrate that GMOD significantly outperforms state-of-the-
+                                                                     level discriminative consistency.
+art baselines. Our code and pre-trained models are available
+online https://github.com/BKB00001/GMOD.                                  To address these challenges, we propose GMOD, an unsu-
+Index Terms: voice-face association, multi-positive contrastive      pervised framework for voice-face association learning that in-
+learning, orthogonal disentanglement, unsupervised learning          tegrates graph mining and orthogonal disentanglement. GMOD
+                                                                     constructs a global cross-modal similarity graph to mine po-
+                                                                     tential cross-video positives and employs orthogonal disentan-
+                      1. Introduction                                glement to explicitly separate shared identity features from
+Research in human perception and neurology has shown that            modality-private noise, enabling more stable and robust cross-
+there exists an intrinsic association between voices and faces       modal alignment in an unsupervised setting.
+and humans are able to a certain extent, to infer facial appear-          The main contributions of this work are summarized as
+ance from voices alone or associate voices with corresponding        follows: (1) We analyze false-negative conflicts and entangle-
+facial characteristics [1, 2]. Inspired by these findings, Nagrani   ment of modality-specific attributes in unsupervised voice-face
+et al. introduced the voice-face association learning problem        association learning; (2) We propose GMOD, which leverages
+into the deep learning paradigm by formulating it as a classi-       global graph mining and multi-positive contrastive learning to
+fication task in SVHF [3]. However, classification-based for-        alleviate class-structure fragmentation caused by false nega-
+mulations are inherently constrained by the number of classes        tives; (3) We design an orthogonal disentanglement mechanism
+defined by the classification head, making them less suitable for    to enhance the robustness of identity representations; (4) Exper-
+open-set matching and retrieval scenarios. Moreover, due to the      iments on VoxCeleb1[7] demonstrate the superiority of the pro-
+scarcity of large-scale identity annotations, approaches that di-    posed method in verification, cross-modal retrieval and match-
+rectly exploit videos under unsupervised settings are of greater     ing tasks.
+practical value.
+     Under unsupervised settings, existing voice-face associa-                           2. Related Work
+tion learning methods mainly suffer from two challenges. The
+first is the false-negative conflict: speech segments from the       Cross-Modal Embedding Learning for Voice-Face Associa-
+same speaker often appear in different videos, causing instance-     tion. Early studies on voice-face association learning mainly
+level contrastive learning to mistakenly treat cross-video same-     focus on cross-modal correspondences between speech and fa-
+identity samples as negatives and push them mistakenly apart         cial representations. Representative methods like [8], [9], [10],
+during optimization. To mitigate this issue, PINs [4] employs        and [11] employ two unimodal encoders to project features into
+curriculum learning to reduce the influence of false negatives       a shared space optimized via metric learning objectives. To
+                                                                     further alleviate modality heterogeneity, advanced alignment
+  ** indicates the corresponding author.                             strategies have been proposed, including adversarial learning
+Figure 1: Overview of the GMOD framework. It consists of two key components: (a) Intra-modal Feature Disentanglement, which
+utilizes orthogonal and reconstruction constraints to separate modality-specific noise from shared identity features; and (b) Graph-
+Guided Positive Mining, which constructs a global graph to discover latent positives for robust multi-positive contrastive learning.
+
+
+                                                                                       id                    n
+[12, 13], attention mechanisms [14], and attribute-guided ap-         (formulated as zm   = ϕid (hm ) and zm     = ϕn (hm )). The result-
+                                                                            id
+proaches [15, 16]. Additionally, methods like FOP [17] and            ing zm   serves as the robust identity representation for subse-
+PAEFF [18] impose orthogonality constraints or utilize hyper-         quent graph mining and multi-positive contrastive learning. To
+bolic mapping on fused representations to enhance discrim-            ensure semantic independence, a soft orthogonality constraint
+inability. However, these works primarily operate in holistic         is imposed to minimize the squared cosine similarity between
+feature spaces without explicitly separating cross-modal shared       the two subspaces:
+identity information from modality-private components.                                                                  2
+                                                                                           X             id     n
+     Unsupervised Voice-Face Association Learning. PINs                                                  zm   · zm
+                                                                                   Lo =                                              (1)
+[4] adopts curriculum learning to progressively introduce                                         ∥zmid ∥ , ∥z n ∥ + ϵ
+                                                                                                         2      m 2
+                                                                                          m∈v,f
+hard samples, thereby reducing false-negative interference in
+instance-level contrastive learning. SL [5] generates pseudo-             Furthermore, to prevent information collapse during disen-
+labels through iterative clustering to enhance supervision, al-       tanglement, a self-reconstruction mechanism is introduced. A
+leviating false-negative issues to some extent. CMPC [6] ad-          modality-specific decoder Dm reconstructs the original input
+dresses both false negatives and deviate positives from a proto-      ĥm from the concatenated embeddings, constrained by a mean
+type learning perspective by incorporating cross-modal proto-         squared error (MSE) loss:
+type contrastive learning and instance reweighting mechanisms.                                              X
+                                                                                      id    n
+Despite their progress, these methods typically rely on clus-           ĥm = Dm ([zm    ⊕ zm ]), Lrec =         ||ĥm − hm ||22 (2)
+tering or prototypes as intermediate representations and often                                                m∈v,f
+struggle to capture complex local distributions of identity fea-
+                                                                                                                id
+tures when feature alignment is still immature.                           This joint optimization ensures that zm  remains discrimi-
+                                                                                    n
+                                                                      native while zm captures modality-private noise.
+                         3. Method                                    3.2. Graph-Guided Positive Mining
+As illustrated in Fig.1, we propose GMOD, a novel framework
+                                                                      To resolve the false-negative conflict inherent in unsuper-
+for voice-face association learning under unsupervised learn-
+                                                                      vised learning, GMOD introduces a graph-mining-based multi-
+ing. GMOD consists of two key components: (1) orthogonal
+                                                                      positive contrastive learning module. Instead of relying on
+shared-private feature disentanglement, and (2) graph-guided
+                                                                      single instance-level positive pairs, this module exploits the
+positive mining. The former explicitly separates cross-modal
+                                                                      global manifold structure to identify latent same-identity sam-
+shared identity information from modality-private characteris-
+                                                                      ples across different videos.
+tics, while the latter exploits global similarity structure to mine
+                                                                           Video-Level Embedding Construction. To enable graph
+latent positive samples, alleviating false-negative issues in con-
+                                                                      structure mining at a global scale, GMOD first constructs a sta-
+trastive learning.
+                                                                      ble video-level embedding for each video instance in the train-
+                                                                      ing set. For the i-th video, let Vi = {vi,1 , . . . , vi,M } and
+3.1. Intra-modal Feature Disentanglement
+                                                                      Fi = {fi,1 , . . . , fi,N } denote the sets of disentangled iden-
+To explicitly decouple shared identity information from               tity embeddings obtained from the respective shared identity
+modality-specific attributes, GMOD employs an orthogonal              encoders ϕid (·). Given that these features represent disentan-
+feature disentanglement module. For each modality m ∈                 gled identity cues, we aggregate them via L2 -normalized aver-
+{v, f }, the input hm is projected into a shared identity subspace                                                         P and ob-
+                                                                      age pooling to suppress instance-specific fluctuations
+ id                           n                                                                                          1
+zm  and a private subspace zm    via parallel encoders ϕid and ϕn     tain stable identity prototypes: zv,i = Norm( M         vi,j ) and
+zf,i = Norm( N1
+                     P
+                        fi,k ), where Norm(·) denotes L2 normal-      size=256) for 200 epochs, with early stopping triggered if vali-
+ization. These aggregated video-level prototypes serve as reli-       dation AUC stagnates for 10 consecutive epochs. Loss weights
+able nodes for subsequent global graph mining.                        are set to λcl = λrec = 1.0 and λo = 0.1, with temperature
+      Global Similarity Graph Mining. A global cross-modal            τ = 0.07. For graph mining, the neighbor size k linearly de-
+similarity graph is constructed at the beginning of each train-       cays from 20 to 8 over the first 20 epochs to balance mining
+ing epoch to infer latent semantic associations. Specifically,        breadth and precision.
+the graph structure is determined based on voice-to-face cor-              Dataset. Experiments are conducted on the VoxCeleb1
+relations, and face-to-voice associations are derived via reverse     dataset [7] for voice-face association learning. Sourced from
+filling. First, a global similarity matrix S is computed where        YouTube, the dataset comprises 1,251 speakers with 153,516
+Sij = z⊤ v,i zf,j . Based on S, a k-nearest neighbor (k-NN) strat-    speech utterances and 1,217,558 face images. The data is par-
+egy is employed to retrieve the potential positive face set Niv→f     titioned into a training set of 901 identities, a validation set
+for each voice anchor i:                                              of 100 identities, and a test set of 250 identities. Notably, al-
+                                                                      though identity labels are provided, they are not utilized during
+               Niv→f = {j | Sij ∈ Top-k(Si,: )}                (3)    the training phase to strictly adhere to the unsupervised setting.
+                                                                           Evaluation Metrics. Following established protocols [5,
+      Subsequently, the face-to-voice graph is populated by back-     6], we employ the Area Under the Curve (AUC), matching ac-
+filling these relationships: if a face sample j is identified as a    curacy (ACC), and mean Average Precision (mAP) to evalu-
+neighbor of voice i, voice i is conversely added to the neighbor      ate performance on cross-modal verification, matching, and re-
+set of face j (denoted as Njf →v ). This mechanism ensures topo-      trieval tasks, respectively.
+logical consistency across modalities. To effectively balance
+mining breadth and identity consistency, we adopt a curricu-          4.1. Voice-Face Association Results
+lum learning strategy for the neighborhood size k. The process
+starts with a larger k to favor recall and linearly decreases it as   We compare the proposed method with several state-of-the-art
+the embedding space becomes more discriminative, thereby im-          (SOTA) voice-face association methods, including Pins [4], FV-
+proving precision. The final positive set Pi = i ∪ Ni combines        CME [9], LAFV [8], DIMNet [22], VFMR [10], FOP [17],
+the natural pair with mined latent positives.                         SL [5], Wen et al. [23], CMPC [6], SBNet [24], and PA-
+      Multi-Positive InfoNCE Loss. To effectively utilize the         EFF [18].
+expanded positive set Pi , the Multi-Positive InfoNCE (MP-                 As shown in Table 1, GMOD outperforms SOTA meth-
+InfoNCE) objective is proposed. Specifically, for each anchor         ods across all tasks. In verification, it achieves a leading
+i in the current mini-batch B, we retrieve its corresponding ex-      AUC of 87.73%, validating the efficacy of global graph min-
+panded positive set Pi mined from the global graph. Unlike            ing in recovering latent identity associations. For 1:2 matching,
+standard InfoNCE, this loss explicitly promotes these mined           GMOD attains 87.04% accuracy in both directions, demonstrat-
+neighbors to the numerator, preventing them from being treated        ing that our framework effectively ensures cross-modal consis-
+as negatives:                                                         tency. Furthermore, significant gains in retrieval (mAP 7.14%
+                                                                      and 7.59%) confirm the learned representations are highly dis-
+                            P              ⊤
+                               p∈Pi exp(zv,i zf,p /τ )
+                                                                      criminative and robust. To further support these quantitative
+             L(i)
+               mp  =  − log  P             ⊤
+                                                                (4)   findings, qualitative retrieval examples and t-SNE visualiza-
+                                j∈B exp(zv,i zf,j /τ )
+                                                                      tions are provided in the supplementary file Supplementary.pdf.
+where τ is the temperature parameter. The LogSumExp formu-            These intuitively illustrate GMOD’s robustness to intra-class
+lation in the numerator acts as a soft attention mechanism, au-       variations in cross-modal retrieval and its ability to effectively
+tomatically up-weighting high-confidence positives while sup-         mitigate false negative conflicts under unsupervised conditions.
+pressing noisy neighbors. The loss for a specific retrieval di-
+                                                      (i)
+rection (e.g., Lv→f ) is computed as the mean of Lmp over all
+anchors in the mini-batch. Finally, to ensure robust alignment
+in both directions, the total objective is defined as the average
+of the bidirectional losses:
+                           1
+                   Lcl =     (Lv→f + Lf →v )                   (5)
+                           2
+     Overall Training Objective. The overall training objec-
+tive of GMOD integrates the multi-positive contrastive learn-
+ing loss with the feature disentanglement constraints. The total
+loss function is formulated as a weighted sum of the component
+losses:
+             Ltotal = λcl Lcl + λo Lo + λrec Lrec            (6)      Figure 2: The 1:N matching results of the proposed model and
+    where λcl , λo , and λrec denote the balancing weights for        existing SOTA methods
+the matching loss, orthogonality penalty, and reconstruction
+loss, respectively.                                                        Fig 2 illustrates 1:N matching results. Despite the natu-
+                                                                      ral performance decline as candidate size N increases, GMOD
+                                                                      consistently ranks in the top tier. Notably, at N = 10, GMOD
+                     4. Experiments                                   maintains an accuracy exceeding 45% in both V2F and F2V di-
+Implementation Details. GMOD employed ECAPA-TDNN                      rections, exhibiting a clear advantage over SL and PAEFF. This
+[19] and FaceNet [20] to extract face and voice embeddings.           confirms that our graph mining strategy preserves discrimina-
+Training utilizes the Adam optimizer [21] (lr = 10−4 , batch          tive power even with expanded candidate pools.
+Table 1: Performance results (%). “G” denotes the gender-constrained setting, and “U” denotes the gender-unconstrained setting.
+The highest scores are marked in bold.
+
+                              Verification (AUC)                     1:2 Matching (ACC)                      Retrieval (mAP)
+         Model
+                                U            G          V2F(U)       V2F(G)      F2V(U)        F2V(G)        V2F        F2V
+         Pins [4]             83.81        68.35         84.37        70.93       83.85         69.43        4.55       4.37
+         FV-CME [9]           85.10        71.37         85.40        71.93       85.11         72.42        4.50       5.35
+         LAFV [8]             82.22        67.04         82.01        66.93       81.33         66.46        3.10       3.00
+         DIMNet [22]          84.10        71.28         84.23        69.93       84.74         72.28        4.56       5.28
+         VFMR [10]            84.91        71.22         85.32        71.91       84.82         72.80        4.70       5.38
+         FOP [17]             84.15        73.60         83.83        74.01       83.21         72.32        5.49       5.67
+         SL [5]               87.02        75.92         86.54        75.87       85.98         75.75        6.44       6.76
+         Wen [23]             84.53        72.75         84.84        72.79       85.06         74.57        4.24       5.28
+         CMPC [6]             86.82        76.63         85.40        76.22       85.72         76.52        6.24       6.63
+         SBNet [24]           85.70        75.13         84.71        74.46       84.71         74.17        5.56       6.14
+         PAEFF [18]           86.17        76.59         85.96        78.85       85.56         75.67        6.45       6.55
+         GMOD (Ours)          87.73        77.37         87.04        76.90       87.04         76.21        7.14       7.59
+
+Table 2: Ablation study on GMOD components. “f2v” and “dual” denote F2V-led and independent bidirectional graph constructions,
+respectively. “w/o Graph” relies solely on intra-video positives. “w/o O&R” removes the orthogonality constraint and reconstruction
+loss. “fixed k” variants ablate the curriculum strategy.
+
+                                   Verification (AUC)                   1:2 Matching (ACC)                        Retrieval (mAP)
+     Method
+                                     U            G         V2F(U)      V2F(G)      F2V(U)          F2V(G)        V2F        F2V
+     GMOD f2v                      87.54        76.83        87.05       76.28       86.55           75.66        6.97       6.89
+     GMOD dual                     87.57        76.93        86.87       75.73       86.56           75.29        6.65       7.14
+     w/o Graph                     87.26        77.06        86.30       76.10       86.62           75.12        6.71       6.96
+     GMOD w/o O&R                  87.55        77.08        87.05       76.08       86.58           75.63        6.92       7.30
+     GMOD (fixed topk=20)          87.66        76.67        86.74       75.90       86.69           75.68        7.06       7.26
+     GMOD (fixed topk=8)           86.94        76.35        86.23       75.36       86.25           75.40        6.79       7.05
+     GMOD (Ours)                   87.73        77.37        87.04       76.90       87.04           76.21        7.14       7.59
+
+
+4.2. Ablation Study                                                    confirms that orthogonal disentanglement serves as a critical
+                                                                       stabilizer for optimizing the upper bound of representation qual-
+Impact of Graph Mining Strategies. The superior perfor-                ity. To further validate that the N-branch strictly captures
+mance of graph-based models over the ”w/o Graph” base-                 modality-private noise rather than identity, we conducted an
+line confirms that global graph mining effectively mitigates           anti-matching test using solely the modality-private features
+false negative conflicts inherent in unsupervised learning.            (denoted as GMOD n). As expected, the verification AUC
+Among construction strategies, GMOD consistently outper-               plummeted to near-random levels (e.g., 49.28%), and retrieval
+forms GMOD f2v and dual variants. This is attributed to asym-          mAP dropped to 0.84%, strongly confirming that our mecha-
+metric feature stability: voice embeddings exhibit higher cross-       nism successfully isolates modality-specific variations without
+video consistency, acting as robust anchors (V2F), whereas             leaking identity cues.
+merging pose-variant face-retrieved edges (F2V) introduces
+false positives that degrade the graph’s structural consistency.
+Beyond construction direction, ablating the dynamic neighbor-
+hood validates our curriculum learning strategy. A fixed k = 8                               5. Conclusion
+fails to capture sufficient latent positives during the unaligned
+cold-start phase, causing representation collapse. Conversely, a
+fixed k = 20 introduces sustained noise that restricts late-stage      In this work, we presented GMOD, a novel framework for
+fine-grained alignment. Ultimately, decaying k seamlessly bal-         robust unsupervised voice-face association. By constructing
+ances early-stage robust exploration with late-stage precise ex-       a global similarity graph with a curriculum-learning mining
+ploitation, ensuring reliable cross-modal identity alignment. A        strategy, GMOD effectively mitigates false-negative conflicts.
+more detailed ablation study on the curriculum learning strategy       Furthermore, the proposed orthogonal disentanglement mecha-
+is provided in the supplementary file Supplementary.pdf.               nism effectively extracts cross-modal shared identity features,
+     Impact of Disentanglement. The introduction of the dis-           thereby enhancing cross-modal identity consistency. Extensive
+entanglement yields stable performance gains, particularly in          experiments on the VoxCeleb1 dataset demonstrate that GMOD
+verification (AUC) and retrieval (mAP). Without this explicit          significantly outperforms state-of-the-art unsupervised methods
+separation, modality-specific noise tends to leak into the shared      in verification, matching, and retrieval tasks. These results con-
+embedding space, interfering with identity consistency. By en-         firm the efficacy of our graph-based multi-positive contrastive
+forcing orthogonality, the model is compelled to focus exclu-          learning approach in establishing reliable and consistent cross-
+sively on cross-modally sharable identity features, thereby en-        modal identity alignment without reliance on ground-truth la-
+hancing discrimination. Although the framework remains ef-             bels. In future work, we plan to explore the adaptability of the
+fective without this constraint, the observed performance drop         GMOD framework in complex multilingual environments.
+                  6. Acknowledgement                                      [14] J. Wang, A. Zheng, L. Liu, C. Li, R. He, and J. Tang, “Adap-
+                                                                               tive interaction and correction attention network for audio-visual
+This work was financially supported by Key R&D Program of                      matching,” IEEE Transactions on Information Forensics and Se-
+the Nanning Science Research and Technology Development                        curity, 2025.
+Plan (20253057) and Tianjin Science and Technology Program,               [15] A. Zheng, F. Yuan, H. Zhang, J. Wang, C. Tang, and C. Li,
+Special Project for High-Quality Development of Manufactur-                    “Public-private attributes-based variational adversarial network
+ing Industry (25ZGZNGX00040).                                                  for audio-visual cross-modal matching,” IEEE Transactions on
+                                                                               Circuits and Systems for Video Technology, vol. 34, no. 9, pp.
+                                                                               8698–8709, 2024.
+         7. Generative AI Use Disclosure
+                                                                          [16] J. Wang, A. Zheng, Y. Yan, R. He, and J. Tang, “Attribute-guided
+During the preparation of this manuscript, generative AI tech-                 cross-modal interaction and enhancement for audio-visual match-
+nologies were utilized exclusively for language refinement,                    ing,” IEEE Transactions on Information Forensics and Security,
+specifically to enhance readability, clarity, and grammatical                  vol. 19, pp. 4986–4998, 2024.
+correctness. The authors confirm that AI tools were strictly              [17] M. S. Saeed, M. H. Khan, S. Nawaz, M. H. Yousaf, and
+excluded from the conceptualization, experimental design,                      A. Del Bue, “Fusion and orthogonal projection for improved
+methodological execution, data analysis, and the formulation of                face-voice association,” in ICASSP 2022-2022 IEEE Interna-
+any scientific conclusions reported in this study. All core aca-               tional Conference on Acoustics, Speech and Signal Processing
+                                                                               (ICASSP). IEEE, 2022, pp. 7057–7061.
+demic contributions are solely the work of the human authors.
+                                                                          [18] A. Hannan, M. A. Manzoor, S. Nawaz, M. I. Liaqat, M. Schedl,
+                                                                               and M. Noman, “PAEFF: Precise Alignment and Enhanced Gated
+                        8. References                                          Feature Fusion for Face-Voice Association,” in Interspeech 2025,
+ [1] M. Kamachi, H. Hill, K. Lander, and E. Vatikiotis-Bateson,                2025, pp. 2710–2714.
+     “Putting the face to the voice’: Matching identity across modal-     [19] B. Desplanques, J. Thienpondt, and K. Demuynck, “Ecapa-tdnn:
+     ity,” Current Biology, vol. 13, no. 19, pp. 1709–1714, 2003.              Emphasized channel attention, propagation and aggregation in
+ [2] P. Belin, S. Fecteau, and C. Bedard, “Thinking the voice: neu-            tdnn based speaker verification,” in Proc. INTERSPEECH, 2020,
+     ral correlates of voice perception,” Trends in cognitive sciences,        pp. 3830–3834.
+     vol. 8, no. 3, pp. 129–135, 2004.                                    [20] F. Schroff, D. Kalenichenko, and J. Philbin, “Facenet: A uni-
+                                                                               fied embedding for face recognition and clustering,” in Proc.
+ [3] A. Nagrani, S. Albanie, and A. Zisserman, “Seeing voices and
+                                                                               IEEE/CVF Conference on Computer Vision and Pattern Recog-
+     hearing faces: Cross-modal biometric matching,” in Proceedings
+                                                                               nition, 2015, pp. 815–823.
+     of the IEEE conference on computer vision and pattern recogni-
+     tion, 2018, pp. 8427–8436.                                           [21] D. P. Kingma and J. Ba, “Adam: A method for stochastic opti-
+                                                                               mization,” in 3rd International Conference on Learning Repre-
+ [4] ——, “Learnable pins: Cross-modal embeddings for person iden-
+                                                                               sentations, NewOrleans: OpenReview.net, 2015.
+     tity,” in Proceedings of the European Conference on Computer
+     Vision (ECCV), September 2018.                                       [22] Y. Wen, M. A. Ismail, W. Liu, B. Raj, and R. Singh, “Disjoint
+                                                                               mapping network for cross-modal matching of voices and faces,”
+ [5] G. Chen, D. Zhang, T. Liu, and X. Du, “Self-lifting: A novel
+                                                                               2018.
+     framework for unsupervised voice-face association learning,” in
+     Proceedings of the 2022 International Conference on Multimedia       [23] P. Wen, Q. Xu, Y. Jiang, Z. Yang, Y. He, and Q. Huang, “Seeking
+     Retrieval, 2022, pp. 527–535.                                             the shape of sound: An adaptive framework for learning voice-
+                                                                               face association,” in Proceedings of the IEEE/CVF conference
+ [6] B. Zhu, K. Xu, C. Wang, Z. Qin, T. Sun, H. Wang, and Y. Peng,             on computer vision and pattern recognition, 2021, pp. 16 347–
+     “Unsupervised voice-face representation learning by cross-modal           16 356.
+     prototype contrast,” arXiv preprint arXiv:2204.14057, 2022.
+                                                                          [24] M. S. Saeed, S. Nawaz, M. H. Khan, M. Z. Zaheer, K. Nandaku-
+ [7] A. Nagrani, J. S. Chung, and A. Zisserman, “Voxceleb: a large-            mar, M. H. Yousaf, and A. Mahmood, “Single-branch network
+     scale speaker identification dataset,” in Proc. INTERSPEECH,              for multimodal training,” in ICASSP 2023-2023 IEEE Interna-
+     2017.                                                                     tional Conference on Acoustics, Speech and Signal Processing
+ [8] C. Kim, H. V. Shin, T.-H. Oh, A. Kaspar, M. Elgharib, and W. Ma-          (ICASSP). IEEE, 2023, pp. 1–5.
+     tusik, “On learning associations of faces and voices,” 2018.
+ [9] S. Horiguchi, N. Kanda, and K. Nagamatsu, “Face-voice match-
+     ing using cross-modal embeddings,” in Proceedings of the 26th
+     ACM International Conference on Multimedia, ser. MM ’18.
+     New York, NY, USA: Association for Computing Machinery,
+     2018, p. 1011–1019.
+[10] C. Xiong, D. Zhang, T. Liu, and X. Du, “Voice-face cross-modal
+     matching and retrieval: A benchmark,” 2019.
+[11] S. Nawaz, M. K. Janjua, I. Gallo, A. Mahmood, and A. Calefati,
+     “Deep latent space learning for cross-modal mapping of audio and
+     visual signals,” in 2019 Digital Image Computing: Techniques
+     and Applications (DICTA). IEEE, 2019, pp. 1–7.
+[12] K. Cheng, X. Liu, Y.-m. Cheung, R. Wang, X. Xu, and B. Zhong,
+     “Hearing like seeing: Improving voice-face interactions and as-
+     sociations via adversarial deep semantic matching network,” in
+     Proceedings of the 28th ACM International Conference on Multi-
+     media, 2020, pp. 448–455.
+[13] A. Zheng, M. Hu, B. Jiang, Y. Huang, Y. Yan, and B. Luo,
+     “Adversarial-metric learning for audio-visual cross-modal match-
+     ing,” IEEE Transactions on Multimedia, vol. 24, pp. 338–351,
+     2021.
+

@@ -1,0 +1,15 @@
+protobuf==3.20.3
+
+wandb
+
+pytorch-metric-learning
+
+faiss-cpu
+
+ipdb
+
+mkl
+
+mkl-service
+
+librosa
